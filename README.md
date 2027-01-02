@@ -289,6 +289,20 @@ which versions/firmware they run, or whether they're working correctly. This set
 close exactly that gap, with the minimum information needed and nothing more.
 
 ## Changelog
+### 3.0.5 (2027-01-02)
+* (zloe) Fixed two state-role mismatches flagged by the official object-structure check against
+  the object dump attached to PR
+  [#7681](https://github.com/ioBroker/ioBroker.repositories/pull/7681) (see
+  [stateroles.md](https://github.com/ioBroker/ioBroker.docs/blob/master/docs/en/dev/stateroles.md)):
+  a writable field (e.g. `Heizkreis-A.Betriebsart`) now gets role `level` instead of `value` -
+  `value` is specifically the read-only numeric role (`common.write` must be `false`), `level` is
+  its read-write counterpart, and using `value` regardless of writability had been wrong since
+  `createIDMState()` was first written. The string-typed `Data_block_*` and `idm_control_version`
+  states now get role `text` instead of `value`, since `value` requires a numeric
+  `common.type`. Purely object metadata - no state's actual value, writability, or min/max
+  changes; an existing installation's already-created objects get their role corrected the same
+  way `common.write`/`min`/`max` already were (see the 2.2.8-era comment in `createIDMState()`).
+
 ### 3.0.4 (2027-01-02)
 * (zloe) Every state is now grouped under its own ioBroker `channel` object instead of existing
   only as a flat state with no declared parent object. The object-structure export attached to

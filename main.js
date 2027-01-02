@@ -441,12 +441,19 @@ class IdmMultitalent extends utils.Adapter {
             await this.createIDMChannel(stateName.slice(0, dotIndex));
         }
 
+        // Per https://github.com/ioBroker/ioBroker.docs/blob/master/docs/en/dev/stateroles.md,
+        // role "value" is the read-only numeric role (common.write must be false) and "level" is
+        // its read-write counterpart (common.write must be true) - using "value" regardless of
+        // writable (as this method did until 3.0.5) is an E1011 violation for every writable field
+        // (flagged by the official object-structure check against PR #7681's attached dump).
+        const role = writable ? 'level' : 'value';
+
         await this.setObjectNotExistsAsync(stateName, {
             type: 'state',
             common: {
                 name: stateName,
                 type: 'number',
-                role: 'value',
+                role: role,
                 read: true,
                 write: writable,
                 min: minVal,
@@ -461,18 +468,19 @@ class IdmMultitalent extends utils.Adapter {
 
         // setObjectNotExistsAsync above only creates the object the FIRST time a state is ever
         // seen - on every later adapter start (and every later adapter version) it is a no-op if
-        // the object already exists, leaving a stale common.write/min/max/unit/states untouched
-        // forever. That means a data block definition fix such as "this field actually is
-        // writable" (e.g. the Kuehlung-A/B asymmetry fixed in 2.2.8) - or a newly-added display
+        // the object already exists, leaving a stale common.write/min/max/unit/states/role
+        // untouched forever. That means a data block definition fix such as "this field actually
+        // is writable" (e.g. the Kuehlung-A/B asymmetry fixed in 2.2.8) - or a newly-added display
         // mapping such as "this field's raw numbers now also show their German text" - would
         // otherwise only ever take effect for a state created fresh after the fix, never for an
         // existing installation's already-created objects. Explicitly re-sync just these
         // firmware-definition-driven fields on every start instead, via extendObject (a merge,
         // not a replace), so existing objects track the currently-installed definition without
         // touching anything else ioBroker or the user may have set on the object (custom name,
-        // room assignment, icon, history settings, ...).
+        // room assignment, icon, history settings, ...). role is included here too, since it
+        // depends on the same writable flag a definition fix can change.
         await this.extendObjectAsync(stateName, {
-            common: { write: writable, min: minVal, max: maxVal, unit: unitOfMeasure, states: statesMap },
+            common: { role: role, write: writable, min: minVal, max: maxVal, unit: unitOfMeasure, states: statesMap },
         });
 
         this.stateNameMap.set(stateName, {
@@ -507,7 +515,11 @@ class IdmMultitalent extends utils.Adapter {
                 common: {
                     name: stateName,
                     type: 'string',
-                    role: 'value',
+                    // role "value" requires common.type="number" (E1009, flagged against PR
+                    // #7681's attached object dump) - this holds a human-readable, semicolon-
+                    // joined decoded-field summary (see onDataBlockText()/parseProtocol()), not a
+                    // number, so the generic read-only text role fits.
+                    role: 'text',
                     read: true,
                     write: false,
                 },
@@ -644,7 +656,10 @@ class IdmMultitalent extends utils.Adapter {
             common: {
                 name: 'idm_control_version',
                 type: 'string',
-                role: 'value',
+                // role "value" requires common.type="number" (E1009, flagged against PR #7681's
+                // attached object dump) - this holds the reported firmware identifier (e.g.
+                // "idm701100"), a string, so the generic read-only text role fits instead.
+                role: 'text',
                 read: true,
                 write: false,
             },

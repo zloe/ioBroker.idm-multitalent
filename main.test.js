@@ -183,6 +183,54 @@ describe('main.js - IdmMultitalent (ioBroker glue around IdmSession)', () => {
         expect(adapter.stateNameMap.has('Heizkreis-A.Betriebsart')).to.be.true;
     });
 
+    describe('state roles (see https://github.com/ioBroker/ioBroker.docs/blob/master/docs/en/dev/stateroles.md - E1009/E1011 against PR #7681\'s attached object dump)', () => {
+        it('uses role "level" (not "value") for a writable numeric field', async () => {
+            session.hooks.onVersion('idm701100');
+            await flush();
+            await flush();
+
+            const obj = adapter.objects.get(`${adapter.namespace}.Heizkreis-A.Betriebsart`); // writable: true
+            expect(obj.common.role).to.equal('level');
+        });
+
+        it('keeps role "value" for a read-only numeric field', async () => {
+            session.hooks.onVersion('idm701100');
+            await flush();
+            await flush();
+
+            const obj = adapter.objects.get(`${adapter.namespace}.Heizkreis-A.Raumtemperatur`); // writable: false
+            expect(obj.common.role).to.equal('value');
+        });
+
+        it('re-syncs role onto an already-existing object if a definition fix changes writable', async () => {
+            // Same scenario as the common.write sync test below, but for role: an object created
+            // under an older, wrong writable:false keeps a stale role:"value" forever without this.
+            const fullId = `${adapter.namespace}.Heizkreis-A.Betriebsart`;
+            adapter.objects.set(fullId, {
+                type: 'state',
+                common: { name: 'Heizkreis-A.Betriebsart', type: 'number', role: 'value', read: true, write: false },
+                native: {},
+            });
+
+            session.hooks.onVersion('idm701100'); // idm701100's own definition has this field writable: true
+            await flush();
+            await flush();
+
+            expect(adapter.objects.get(fullId).common.role).to.equal('level');
+        });
+
+        it('uses role "text" (not "value") for the string-typed Data_block_* and idm_control_version states', async () => {
+            session.hooks.onVersion('idm701100');
+            await flush();
+            await flush();
+
+            expect(adapter.objects.get(`${adapter.namespace}.idm_control_version`).common.role).to.equal('text');
+            const dataBlockObj = [...adapter.objects.entries()].find(([id]) => /\.Data_block_\d+$/.test(id));
+            expect(dataBlockObj, 'expected at least one Data_block_* object').to.exist;
+            expect(dataBlockObj[1].common.role).to.equal('text');
+        });
+    });
+
     describe('createIDMChannel (one `channel` object per state namespace - see CHANNEL_NAMES)', () => {
         it('creates a `channel` object, with a translated common.name, for every namespace used by the connected firmware', async () => {
             session.hooks.onVersion('idm701100');
