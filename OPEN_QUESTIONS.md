@@ -363,6 +363,33 @@ before:
   issue there) - cheap, and it's the authoritative final word, including anything this read-through
   missed.
 
+### Non-blocking WARNINGS/SUGGESTIONS from the live automated checker (PR #7681, re-check after
+### 3.0.6 - "👍 No errors found")
+
+None of these block acceptance - Klaus: "das sollten wir auch mal berücksichtigen" (2027-01-02),
+i.e. worth a look at some point, not urgent. `W5013` (gulpfile.js) and `W5022` (admin
+jsonConfig/React) are the same jsonConfig/gulpfile items already decided above (deferred
+indefinitely - no action). `W4001` ("cannot find idm-multitalent in latest repository") and the
+`W3052` macOS log-retrieval warning are both explicitly self-resolving/non-issues per the checker's
+own text (PR not merged yet; workflow was simply still running when checked) - nothing to track.
+What's actually new here:
+
+- **`@iobroker/adapter-dev`** (`W0062`) - a helper package (admin build tooling, some release-
+  script glue) ioBroker adapters are encouraged to adopt. Not adopted here; ties into the same
+  jsonConfig/gulpfile non-migration decided above, so deferring it is consistent rather than an
+  oversight - revisit only if/when the jsonConfig rewrite itself is ever reconsidered.
+- **`@iobroker/eslint-config`** (`W0062`, `S0071`, `S0073`) - the shared ESLint preset ioBroker
+  maintains, distinct from the flat-config *format* migration already done (`eslint.config.mjs`,
+  see above). We use our own flat config instead of this shared preset. Deferred for now (not a
+  submission blocker, purely a suggestion) - worth a look later to see whether switching loses any
+  of our current custom rules/rule severities, or just lints the same code with a maintained ruleset
+  instead of a hand-rolled one.
+- **`@alcalzone/release-script-plugin-manual-review`** (`S5026`) - an optional `release-script`
+  plugin (see `.releaseconfig.json`'s `"plugins": ["iobroker", "license"]`) that pauses a release
+  for a manual confirmation step before publishing. Not added yet - worth considering once the
+  release flow is otherwise settled, as a safety net against an accidental/premature `npm run
+  release`.
+
 ### The rename itself - what actually needs to change
 
 - `package.json`: `"name"` -> `iobroker.idm-multitalent-002`, `"repository.url"`/`"homepage"`/
