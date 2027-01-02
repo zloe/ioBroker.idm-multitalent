@@ -67,16 +67,36 @@ jobs:
       # as admin with UAC disabled, so no extra elevation is needed) - and logs the resulting
       # Get-MpPreference state right after, so the next slow run's own log shows directly whether
       # this actually took effect, instead of needing that guessed at from the outside again.
+      #
+      # 2027-01-02: started failing outright on windows-latest with "Set-MpPreference : Operation
+      # failed with the following error: 0x800106ba" (a generic CimException, no specific reason
+      # given) - seen on CircleCI's Windows images too for the exact same command/error code, there
+      # attributed to Defender's real-time-protection service simply not being in the state the
+      # cmdlet expects on a given runner image (e.g. already disabled, or not running) rather than
+      # anything about this job. Since this whole step is only a speed optimization (the adapter
+      # itself has nothing to do with whether Defender is on), a runner image where it fails should
+      # not fail the job - wrapped every Defender cmdlet in try/catch, logging a warning instead of
+      # letting a non-zero exit from PowerShell propagate, and made the exit code explicit so the
+      # step always succeeds regardless of what Defender allows on that particular runner.
       - name: Disable Windows Defender real-time scanning for this job
         if: runner.os == 'Windows'
         shell: powershell
         run: |
-          Set-MpPreference -DisableRealtimeMonitoring $true
-          Add-MpPreference -ExclusionPath "$env:GITHUB_WORKSPACE"
-          Add-MpPreference -ExclusionPath "$env:LOCALAPPDATA\npm-cache"
-          Write-Host "--- Defender state after disabling real-time monitoring ---"
-          Get-MpPreference | Select-Object DisableRealtimeMonitoring, ExclusionPath, ExclusionProcess | Format-List
-          Get-MpComputerStatus | Select-Object RealTimeProtectionEnabled | Format-List
+          try {
+            Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction Stop
+            Add-MpPreference -ExclusionPath "$env:GITHUB_WORKSPACE" -ErrorAction Stop
+            Add-MpPreference -ExclusionPath "$env:LOCALAPPDATA\npm-cache" -ErrorAction Stop
+          } catch {
+            Write-Warning "Could not change Windows Defender preferences on this runner ($($_.Exception.Message)) - continuing without them, since this step is only a speed optimization, not required for correctness."
+          }
+          Write-Host "--- Defender state after attempting to disable real-time monitoring ---"
+          try {
+            Get-MpPreference | Select-Object DisableRealtimeMonitoring, ExclusionPath, ExclusionProcess | Format-List
+            Get-MpComputerStatus | Select-Object RealTimeProtectionEnabled | Format-List
+          } catch {
+            Write-Warning "Could not query Windows Defender status on this runner: $($_.Exception.Message)"
+          }
+          exit 0
 
       - uses: ioBroker/testing-action-adapter@v1
         with:

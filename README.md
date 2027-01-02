@@ -289,6 +289,18 @@ which versions/firmware they run, or whether they're working correctly. This set
 close exactly that gap, with the minimum information needed and nothing more.
 
 ## Changelog
+### 3.0.6 (2027-01-02)
+* (zloe) CI only: the Windows job's "disable Windows Defender real-time scanning" speed
+  optimization (added for the `windows-latest` Defender-scanning slowness described above its own
+  workflow step) started failing the whole job outright with a generic
+  `Set-MpPreference : Operation failed ... 0x800106ba` error - the same error for the exact same
+  command turns out to affect other CI providers' Windows images too, apparently whenever
+  Defender's real-time-protection service isn't in the state the cmdlet expects on a given runner
+  image, unrelated to anything in this repository. Wrapped every Defender cmdlet in try/catch (and
+  made the step's own exit code explicit) so a runner where this fails no longer fails the whole
+  job - it was only ever a speed optimization, never required for correctness. No adapter code
+  change.
+
 ### 3.0.5 (2027-01-02)
 * (zloe) Fixed two state-role mismatches flagged by the official object-structure check against
   the object dump attached to PR

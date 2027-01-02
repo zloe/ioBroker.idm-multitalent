@@ -1,7 +1,7 @@
 {
     "common": {
         "name": "idm-multitalent",
-        "version": "3.0.5",
+        "version": "3.0.6",
         "news": {
             "3.0.5": {
                 "en": "Fixed the state-role mismatches flagged by the official object-structure check against the attached PR #7681 object dump: a writable field now uses role \"level\" instead of \"value\" (role \"value\" requires common.write=false per the ioBroker state-role spec), and the string-typed Data_block_* and idm_control_version states now use role \"text\" instead of \"value\" (role \"value\" requires a numeric type). No change to any value, only to how the role/type metadata describes it.",
