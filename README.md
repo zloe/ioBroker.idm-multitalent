@@ -289,6 +289,18 @@ which versions/firmware they run, or whether they're working correctly. This set
 close exactly that gap, with the minimum information needed and nothing more.
 
 ## Changelog
+### 3.0.7 (2027-01-02)
+* (zloe) Fixed the 3.0.5 role fix not actually reaching already-existing installations for two of
+  its four cases: `Data_block_*` and `idm_control_version` are each only ever created once, via
+  `setObjectNotExistsAsync` (a no-op once the object already exists), so their role only ever
+  became `text` for a brand-new installation - an installation that had already created them
+  before 3.0.5 kept the stale `value` role through 3.0.5 and 3.0.6, which is exactly what PR
+  [#7681](https://github.com/ioBroker/ioBroker.repositories/pull/7681)'s re-checked object dump
+  still reported as 12 `E1009` findings after both releases. Both are now also re-synced via
+  `extendObjectAsync` on every adapter start, the same way `createIDMState()` already re-syncs role
+  for every other state - so an existing installation is corrected on its next restart, with no
+  separate action needed beyond updating.
+
 ### 3.0.6 (2027-01-02)
 * (zloe) CI only: the Windows job's "disable Windows Defender real-time scanning" speed
   optimization (added for the `windows-latest` Defender-scanning slowness described above its own

@@ -525,6 +525,12 @@ class IdmMultitalent extends utils.Adapter {
                 },
                 native: {},
             });
+            // setObjectNotExistsAsync above is a no-op once the object already exists, so an
+            // installation that created this object before 3.0.5 (role "value") kept the stale
+            // role forever across every later update - exactly what PR #7681's re-check still
+            // showed as E1009 after 3.0.5/3.0.6 shipped. Re-sync the role explicitly, the same
+            // way createIDMState() already does for its own states.
+            await this.extendObjectAsync(stateName, { common: { role: 'text' } });
         }
         this.statesSubscribed = true;
         this.statesCreated = true;
@@ -665,6 +671,12 @@ class IdmMultitalent extends utils.Adapter {
             },
             native: {},
         });
+        // setObjectNotExistsAsync above is a no-op once the object already exists, so an
+        // installation that created this object before 3.0.5 (role "value") kept the stale role
+        // forever across every later update - exactly what PR #7681's re-check still showed as
+        // E1009 after 3.0.5/3.0.6 shipped. Re-sync the role explicitly, the same way
+        // createIDMState() already does for its own states.
+        await this.extendObjectAsync('idm_control_version', { common: { role: 'text' } });
 
         this.setTimeout(() => { if (this.session) this.session.start(); }, this.initialConnectionDelay);
 

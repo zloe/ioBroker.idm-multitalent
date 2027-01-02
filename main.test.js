@@ -119,8 +119,11 @@ const flush = async () => {
     // setStateAsync, ...) drain. createIDMState() now awaits two calls per state instead of
     // one (setObjectNotExistsAsync, then extendObjectAsync to sync common.write/min/max/unit
     // onto already-existing objects too - see main.js), so this needs enough rounds to cover
-    // that doubled per-state chain across every state in a firmware's definition.
-    for (let i = 0; i < 10; i++) await Promise.resolve();
+    // that doubled per-state chain across every state in a firmware's definition. CreateStates()'s
+    // own Data_block_* loop and the idm_control_version setup (onReady) now also each await a
+    // second extendObjectAsync call (role re-sync, same reasoning - see 3.0.7 fix for E1009
+    // persisting on already-created objects), so a few extra rounds are needed here too.
+    for (let i = 0; i < 20; i++) await Promise.resolve();
 };
 
 describe('main.js - IdmMultitalent (ioBroker glue around IdmSession)', () => {
@@ -228,6 +231,50 @@ describe('main.js - IdmMultitalent (ioBroker glue around IdmSession)', () => {
             const dataBlockObj = [...adapter.objects.entries()].find(([id]) => /\.Data_block_\d+$/.test(id));
             expect(dataBlockObj, 'expected at least one Data_block_* object').to.exist;
             expect(dataBlockObj[1].common.role).to.equal('text');
+        });
+
+        it('re-syncs role "text" onto an already-existing idm_control_version object (fixes E1009 persisting after 3.0.5 on installations that created it earlier)', async () => {
+            // PR #7681's re-check after 3.0.5/3.0.6 shipped still reported E1009 for
+            // idm_control_version and every Data_block_* object: both were only ever created via
+            // setObjectNotExistsAsync (in onReady(), only ever run once), which is a no-op once
+            // the object exists, so an installation that created them before 3.0.5 (role "value")
+            // kept the stale role through every later update. Reproduce that by seeding the
+            // object BEFORE 'ready' fires (process.nextTick - see FakeAdapterBase's constructor),
+            // the same way the loadMeasuredWireLengths() "previous run" test above does.
+            const createAdapter = proxyquire('./main.js', {
+                '@iobroker/adapter-core': { Adapter: FakeAdapterBase, '@noCallThru': true },
+                './lib/idm-session': { IdmSession: FakeIdmSession, '@noCallThru': true },
+            });
+            FakeIdmSession.instances = [];
+            const freshAdapter = createAdapter({
+                config: { tcpserverip: '10.0.0.1', tcpserverport: 4001, reconnectinterval: 90 },
+            });
+            const fullId = `${freshAdapter.namespace}.idm_control_version`;
+            freshAdapter.objects.set(fullId, {
+                type: 'state',
+                common: { name: 'idm_control_version', type: 'string', role: 'value', read: true, write: false },
+                native: {},
+            });
+
+            clock.runMicrotasks();
+            await flush();
+
+            expect(freshAdapter.objects.get(fullId).common.role).to.equal('text');
+        });
+
+        it('re-syncs role "text" onto an already-existing Data_block_* object, same reasoning as idm_control_version above', async () => {
+            const fullId = `${adapter.namespace}.Data_block_3`;
+            adapter.objects.set(fullId, {
+                type: 'state',
+                common: { name: 'Data_block_3', type: 'string', role: 'value', read: true, write: false },
+                native: {},
+            });
+
+            session.hooks.onVersion('idm701100');
+            await flush();
+            await flush();
+
+            expect(adapter.objects.get(fullId).common.role).to.equal('text');
         });
     });
 
